@@ -1,7 +1,7 @@
 package ma.enset.ebankservice;
 
 import ma.enset.ebankservice.entities.BankAccount;
-import ma.enset.ebankservice.services.EbankService;
+import ma.enset.ebankservice.repository.BankAccountRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -17,17 +17,16 @@ public class EbankServiceApplication {
     }
 
     @Bean
-    CommandLineRunner commandLineRunner(EbankService ebankService){
+    CommandLineRunner commandLineRunner(BankAccountRepository accounts){
         return args -> {
-           for (int i = 1 ; i<= 3 ; i++){
-               for (int j=0 ; j< 5 ; j++){
-                   ebankService.save(BankAccount.builder()
-                                   .type(Math.random()>0.5? "CURRENT-ACCOUNT" : "SAVING-ACCOUNT")
-                                   .balance(1000 + Math.random()*60000)
-                                   .customerId(i)
-                           .build());
-               }
-           }
+            if (accounts.count() == 0) {
+                accounts.save(BankAccount.builder().id("DEMO-CLIENT-1").createdAt(new java.util.Date())
+                        .type("CURRENT-ACCOUNT").balance(10000).customerId(1)
+                        .ownerSubject("11111111-1111-4111-8111-111111111111").build());
+                accounts.save(BankAccount.builder().id("DEMO-CLIENT-2").createdAt(new java.util.Date())
+                        .type("CURRENT-ACCOUNT").balance(10000).customerId(2)
+                        .ownerSubject("22222222-2222-4222-8222-222222222222").build());
+            }
         }  ;
     }
 

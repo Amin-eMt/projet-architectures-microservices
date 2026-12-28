@@ -1,0 +1,98 @@
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    command: start-dev --import-realm --http-port=8088 --hostname=http://localhost:8088
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    volumes:
+      - ./keycloak/ebank-realm.json:/opt/keycloak/data/import/ebank-realm.json:ro
+    ports: ["8088:8088"]
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,PLAINTEXT_HOST://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    ports: ["9094:9094"]
+
+  discovery-service:
+    build: ./discovery-service
+
+  customer-service:
+    build: ./customer-service
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      KEYCLOAK_ISSUER: http://localhost:8088/realms/ebank
+      KEYCLOAK_JWKS: http://keycloak:8088/realms/ebank/protocol/openid-connect/certs
+    depends_on: [discovery-service]
+
+  ebank-service:
+    build: ./ebank-service
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      KEYCLOAK_ISSUER: http://localhost:8088/realms/ebank
+      KEYCLOAK_JWKS: http://keycloak:8088/realms/ebank/protocol/openid-connect/certs
+      KAFKA_BOOTSTRAP: kafka:9092
+      EBANK_DB_URL: jdbc:h2:file:/app/data/accounts-db
+    volumes: ["ebank-data:/app/data"]
+    depends_on: [discovery-service, customer-service, keycloak, kafka]
+
+  credit-service:
+    build: ./credit-service
+    environment:
+      EUREKA_URL: http://discovery-service:8761/eureka/
+      KEYCLOAK_ISSUER: http://localhost:8088/realms/ebank
+      KEYCLOAK_JWKS: http://keycloak:8088/realms/ebank/protocol/openid-connect/certs
+      CREDIT_DB_URL: jdbc:h2:file:/app/data/credit-db
+      CREDIT_BOT_SECRET: ${CREDIT_BOT_SECRET:-change-me-for-local-dev}
+    volumes: ["credit-data:/app/data"]
+    depends_on: [discovery-service, keycloak]
+
+  analytics-service:
+    build: ./analytics-service
+    environment:
+      EUREKA_URL: http://discovery-service:8761/eureka/
+      KEYCLOAK_ISSUER: http://localhost:8088/realms/ebank
+      KEYCLOAK_JWKS: http://keycloak:8088/realms/ebank/protocol/openid-connect/certs
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on: [discovery-service, keycloak, kafka]
+
+  gateway-service:
+    build: ./gateway-service
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+    depends_on: [discovery-service, ebank-service, credit-service, analytics-service]
+    ports: ["18099:9999"]
+
+  ebank-bot:
+    profiles: ["bot"]
+    build: ./ebank-bot
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      CREDIT_BOT_SECRET: ${CREDIT_BOT_SECRET:-change-me-for-local-dev}
+      CREDIT_URL: http://credit-service:8059
+      CREDIT_MCP_URL: http://credit-service:8059/mcp
+    depends_on: [discovery-service, credit-service, ebank-service, customer-service]
+    ports: ["8058:8058"]
+
+  frontend:
+    build: ./frontend
+    depends_on: [keycloak, gateway-service]
+    ports: ["4200:80"]
+
+volumes:
+  ebank-data:
+  credit-data:

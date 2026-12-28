@@ -1,0 +1,7 @@
+node_modules
+dist/*
+!dist/ebank/
+dist/ebank/*
+!dist/ebank/browser/
+!dist/ebank/browser/**
+.angular

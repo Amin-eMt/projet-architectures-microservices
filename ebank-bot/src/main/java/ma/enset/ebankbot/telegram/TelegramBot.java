@@ -23,15 +23,18 @@ import java.util.List;
 public class TelegramBot extends TelegramLongPollingBot {
 
     private final EbankAIAgent aiAgent;
+    private final CreditConversation creditConversation;
     private final String botUsername;
 
     public TelegramBot(
             EbankAIAgent aiAgent,
+            CreditConversation creditConversation,
             @Value("${telegram.token}") String botToken,
             @Value("${telegram.username}") String botUsername) {
 
         super(botToken);
         this.aiAgent = aiAgent;
+        this.creditConversation = creditConversation;
         this.botUsername = botUsername;
     }
 
@@ -53,7 +56,7 @@ public class TelegramBot extends TelegramLongPollingBot {
 
     @Override
     public String getBotUsername() {
-        return "Ebank11Bot";
+        return botUsername;
     }
 
     @Override
@@ -81,6 +84,11 @@ public class TelegramBot extends TelegramLongPollingBot {
             if (message.hasText()) {
 
                 String query = message.getText();
+                String creditResponse = creditConversation.handle(message.getFrom().getId().toString(), query);
+                if (creditResponse != null) {
+                    sendMessage(chatId, creditResponse);
+                    return;
+                }
 
                 String response = aiAgent.chat(
                         conversationId,

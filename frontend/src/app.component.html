@@ -1,0 +1,48 @@
+<header><div><strong>E-Bank</strong><span> Espace sécurisé</span></div><div>{{ username }} <button (click)="logout()">Déconnexion</button></div></header>
+<main>
+  <h1>Bienvenue sur E-Bank</h1>
+  @if (message()) { <p class="notice">{{ message() }}</p> }
+  @if (client) {
+    <section><h2>Nouvelle demande de crédit</h2>
+      <div class="fields"><label>Montant<input type="number" min="0.01" step="0.01" [(ngModel)]="amount"></label>
+      <label>Durée (mois)<input type="number" min="1" max="360" [(ngModel)]="months"></label></div>
+      <button (click)="submit()">Déposer la demande</button>
+    </section>
+    <section><h2>Associer Telegram</h2><p>Générez un code, puis envoyez <code>/lier CODE</code> au chatbot dans les 10 minutes.</p>
+      <button (click)="link()">Générer un code</button> @if (code()) { <strong class="code">{{ code() }}</strong> }
+    </section>
+  }
+  @if (adviser) {
+    <section><h2>Tableau de bord conseiller</h2>
+      <div class="fields"><label>Du<input type="date" [(ngModel)]="from" (change)="refresh()"></label>
+      <label>Au<input type="date" [(ngModel)]="to" (change)="refresh()"></label></div>
+      @if (stats(); as s) { <div class="cards"><article>En attente<strong>{{ s.pending }}</strong></article><article>Acceptées<strong>{{ s.accepted }}</strong></article><article>Refusées<strong>{{ s.refused }}</strong></article><article>Délai moyen<strong>{{ s.averageDecisionHours.toFixed(1) }} h</strong></article></div> }
+    </section>
+    <section><h2>Activité bancaire en temps réel</h2><div class="table-wrap"><table><thead><tr><th>Compte / mois</th><th>Opérations</th><th>Débits</th><th>Crédits</th></tr></thead><tbody>
+      @for (item of analytics() | keyvalue; track item.key) { <tr><td>{{ item.key }}</td><td>{{ item.value.count }}</td><td>{{ item.value.debits }}</td><td>{{ item.value.credits }}</td></tr> }
+    </tbody></table></div></section>
+  }
+  <section><h2>{{ adviser ? 'Toutes les demandes' : 'Mes demandes' }}</h2>
+    @if (adviser) { <label>Motif de décision<input [(ngModel)]="decisionReason" placeholder="Motif requis"></label> }
+    <div class="table-wrap"><table><thead><tr><th>Référence</th><th>Canal</th><th>Montant</th><th>Durée</th><th>Statut</th><th>Motif</th>@if (adviser) { <th>Décision</th> }</tr></thead><tbody>
+      @for (r of credits(); track r.reference) { <tr><td>{{ r.reference }}</td><td>{{ r.channel }}</td><td>{{ r.amount }}</td><td>{{ r.months }} mois</td><td>{{ r.status }}</td><td>{{ r.reason || '—' }}</td>
+      @if (adviser) { <td>@if (r.status === 'PENDING') { <button (click)="decide(r.reference, 'ACCEPTED')">Accepter</button> <button class="secondary" (click)="decide(r.reference, 'REFUSED')">Refuser</button> }</td> }</tr> }
+    </tbody></table></div>
+  </section>
+  <section><h2>Relevés mensuels</h2><div class="fields">
+    @if (client) { <label>Mon compte<select [(ngModel)]="accountId" (change)="changeAccount()">
+      @for (account of accounts(); track account.id) { <option [value]="account.id">{{ account.id }}</option> }
+    </select></label> }
+    @if (adviser) { <label>Identifiant du compte<input [(ngModel)]="accountId" placeholder="Compte bancaire"></label><button (click)="changeAccount()">Afficher</button> }
+  </div>
+    @if (adviser) { <div class="fields"><label>Mois<input type="month" [(ngModel)]="jobMonth"></label><button (click)="generate()">Générer les relevés</button></div> }
+    <div class="table-wrap"><table><thead><tr><th>Mois</th><th>Ouverture</th><th>Clôture</th><th>Débits</th><th>Crédits</th><th></th></tr></thead><tbody>
+      @for (s of statements(); track s.month) { <tr><td>{{ s.month }}</td><td>{{ s.openingBalance }}</td><td>{{ s.closingBalance }}</td><td>{{ s.totalDebits }}</td><td>{{ s.totalCredits }}</td><td><button (click)="view(s)">Voir</button> <button (click)="download(s)">CSV</button></td></tr> }
+    </tbody></table></div>
+    @if (selectedStatement(); as selected) { <h3>Opérations de {{ selected.month }} — {{ selected.accountId }}</h3>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Montant</th><th>Solde après</th></tr></thead><tbody>
+        @for (operation of statementOperations(); track operation.id) { <tr><td>{{ operation.occurredAt }}</td><td>{{ operation.type }}</td><td>{{ operation.amount }}</td><td>{{ operation.balanceAfter }}</td></tr> }
+      </tbody></table></div>
+    }
+  </section>
+</main>

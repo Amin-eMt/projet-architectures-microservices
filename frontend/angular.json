@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "newProjectRoot": "projects",
+  "projects": {
+    "ebank": {
+      "projectType": "application", "root": "", "sourceRoot": "src", "prefix": "app",
+      "architect": {
+        "build": { "builder": "@angular/build:application", "options": {
+          "browser": "src/main.ts", "index": "src/index.html", "tsConfig": "tsconfig.app.json",
+          "styles": ["src/styles.css"], "polyfills": ["zone.js"], "outputPath": "dist/ebank"
+        }},
+        "serve": { "builder": "@angular/build:dev-server", "options": { "buildTarget": "ebank:build" } }
+      }
+    }
+  }
+}
