@@ -35,3 +35,11 @@ build/
 ### Local secrets ###
 application-local.properties
 *.local.properties
+
+### Generated frontend and local databases ###
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+**/data/
+.env
+/.customer-service-git-backup/
