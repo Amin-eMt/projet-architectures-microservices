@@ -2,6 +2,7 @@ package ma.enset.ebankservice.entities;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.Instant;
 
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"accountId", "statement_month"}))
@@ -14,4 +15,5 @@ public class MonthlyStatement {
     public BigDecimal totalDebits;
     public BigDecimal totalCredits;
     public int operationCount;
+    public Instant generatedAt;
 }

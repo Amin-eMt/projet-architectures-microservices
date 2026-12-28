@@ -45,11 +45,12 @@ public class OperationController {
     public List<BankOperation> statementOperations(@PathVariable String id, @PathVariable String month,
             @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
         verifyOwner(id, jwt);
-        if (statements.findByAccountIdAndMonth(id, month).isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        MonthlyStatement statement = statements.findByAccountIdAndMonth(id, month).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var period = java.time.YearMonth.parse(month);
         var start = period.atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
         var end = period.plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
-        return operations.findByAccountIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtAsc(id, start, end);
+        return operations.findByAccountIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtAsc(id, start, end)
+                .stream().filter(o -> statement.generatedAt == null || !o.occurredAt.isAfter(statement.generatedAt)).toList();
     }
 
     @GetMapping(value = "/accounts/{id}/statements/{month}", produces = "text/csv")
@@ -63,7 +64,8 @@ public class OperationController {
                 .append(id).append(',').append(month).append(',').append(statement.openingBalance).append(',')
                 .append(statement.closingBalance).append(',').append(statement.totalDebits).append(',').append(statement.totalCredits)
                 .append("\noperationId,date,type,amount,balanceAfter\n");
-        for (BankOperation o : operations.findByAccountIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtAsc(id, start, end))
+        for (BankOperation o : operations.findByAccountIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtAsc(id, start, end)
+                .stream().filter(o -> statement.generatedAt == null || !o.occurredAt.isAfter(statement.generatedAt)).toList())
             csv.append(o.id).append(',').append(o.occurredAt).append(',').append(o.type).append(',').append(o.amount).append(',').append(o.balanceAfter).append('\n');
         return csv.toString();
     }

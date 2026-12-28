@@ -7,13 +7,16 @@ for ($attempt = 1; $attempt -le 60; $attempt++) {
     try {
         $null = Invoke-WebRequest -Uri "$issuer/.well-known/openid-configuration" -TimeoutSec 3
         $null = Invoke-WebRequest -Uri "$gateway/actuator/health" -TimeoutSec 3
+        $null = Invoke-WebRequest -Uri "$gateway/credit-service/actuator/health" -TimeoutSec 3
+        $null = Invoke-WebRequest -Uri "$gateway/ebank-service/actuator/health" -TimeoutSec 3
+        $null = Invoke-WebRequest -Uri "$gateway/analytics-service/actuator/health" -TimeoutSec 3
         $ready = $true
         break
     } catch {
         Start-Sleep -Seconds 3
     }
 }
-if (!$ready) { throw 'Keycloak ou la passerelle ne répond pas après 3 minutes' }
+if (!$ready) { throw 'Keycloak ou les services ne répondent pas après 3 minutes' }
 
 function Get-Token($username, $password) {
     (Invoke-RestMethod -Method Post -Uri "$issuer/protocol/openid-connect/token" -ContentType 'application/x-www-form-urlencoded' -Body @{
@@ -56,6 +59,8 @@ if (@($statements | Where-Object month -eq $month).Count -ne 1) { throw 'Relevé
 Assert-Forbidden $client2 'Get' '/ebank-service/accounts/DEMO-CLIENT-1/statements'
 $items = Api $client1 'Get' "/ebank-service/accounts/DEMO-CLIENT-1/statements/$month/operations"
 if (@($items).Count -lt 2) { throw 'Opérations du relevé absentes' }
+$statement = @($statements | Where-Object month -eq $month)[0]
+if ($statement.operationCount -ne @($items).Count) { throw 'Nombre operations du releve incoherent' }
 Assert-Forbidden $client2 'Get' "/ebank-service/accounts/DEMO-CLIENT-1/statements/$month/operations"
 Start-Sleep -Seconds 10
 $analytics = Api $adviser 'Get' '/analytics-service/analytics/accounts'

@@ -38,7 +38,9 @@ public class StatementBatch {
         Instant from = period.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
         Instant to = period.plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
         return account -> {
-            List<BankOperation> items = operations.findByAccountIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtAsc(account.getId(), from, to);
+            Instant generatedAt = Instant.now();
+            Instant cutoff = generatedAt.isBefore(to) ? generatedAt : to;
+            List<BankOperation> items = operations.findByAccountIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtAsc(account.getId(), from, cutoff);
             if (items.isEmpty()) return null;
             MonthlyStatement s = new MonthlyStatement();
             s.accountId = account.getId(); s.month = month; s.operationCount = items.size();
@@ -47,6 +49,7 @@ public class StatementBatch {
             BankOperation first = items.getFirst();
             s.openingBalance = first.type == BankOperation.Type.DEBIT ? first.balanceAfter.add(first.amount) : first.balanceAfter.subtract(first.amount);
             s.closingBalance = items.getLast().balanceAfter;
+            s.generatedAt = generatedAt;
             return s;
         };
     }
@@ -55,7 +58,18 @@ public class StatementBatch {
     ItemWriter<MonthlyStatement> statementWriter(StatementRepository statements) {
         return chunk -> {
             for (MonthlyStatement s : chunk) {
-                if (statements.findByAccountIdAndMonth(s.accountId, s.month).isEmpty()) statements.save(s);
+                MonthlyStatement saved = statements.findByAccountIdAndMonth(s.accountId, s.month).orElse(null);
+                if (saved != null) {
+                    saved.openingBalance = s.openingBalance;
+                    saved.closingBalance = s.closingBalance;
+                    saved.totalDebits = s.totalDebits;
+                    saved.totalCredits = s.totalCredits;
+                    saved.operationCount = s.operationCount;
+                    saved.generatedAt = s.generatedAt;
+                    statements.save(saved);
+                } else {
+                    statements.save(s);
+                }
             }
         };
     }

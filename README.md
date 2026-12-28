@@ -2,6 +2,22 @@
 
 Projet Spring Boot 4 / Angular 21. Les services existants (clients, comptes, Eureka, passerelle et bot) sont complétés par le crédit, Kafka Streams et Spring Batch. La configuration Docker inclut Keycloak et Kafka.
 
+## Captures d'écran
+
+Ces captures montrent l'application locale avec des données fictives créées par les scénarios de démonstration.
+
+### Espace client : demandes Angular et Telegram
+
+![Espace client E-Bank avec formulaire de crédit et demandes](docs/screenshots/espace-client.jpg)
+
+### Tableau de bord conseiller : crédits et opérations Kafka
+
+![Tableau de bord conseiller avec indicateurs de crédit et statistiques Kafka](docs/screenshots/tableau-conseiller.jpg)
+
+### Relevé mensuel : soldes, totaux et opérations
+
+![Détail du relevé mensuel dans l'espace client](docs/screenshots/releve-mensuel.jpg)
+
 ## Lancement
 
 Prérequis : Java 21, Node.js 22+, Maven Wrapper et Docker Desktop avec Compose. Depuis la racine :
@@ -40,7 +56,7 @@ Ces identifiants sont destinés uniquement à la démonstration locale. Le sujet
 3. Connecter `conseiller`. Les deux demandes figurent dans la liste. Accepter ou refuser la demande Telegram en saisissant un motif. Vérifier les compteurs, le délai moyen et le filtre par date.
 4. Revenir sur `client1` : le statut est mis à jour. Le bot répond à `/statut` avec les demandes de ce client. `client2` ne voit aucune demande de `client1` ; un accès direct à `/credit-service/credits/{reference}` avec son jeton reçoit `403`. Un jeton client ne peut pas appeler `/credit-service/credits/stats` ou décider (`403`).
 5. Avec `conseiller`, créer un débit et un crédit sur `DEMO-CLIENT-1` via `POST /ebank-service/accounts/DEMO-CLIENT-1/operations` (corps `{"type":"DEBIT","amount":100}` puis `{"type":"CREDIT","amount":50}`). Les totaux Kafka Streams apparaissent dans le tableau de bord, actualisé toutes les 5 secondes.
-6. Dans Angular conseiller, choisir le mois et générer les relevés. Dans l'espace client, sélectionner le compte proposé automatiquement, ouvrir le détail du relevé puis télécharger le CSV. Relancer le job pour le même mois : la contrainte unique `compte + mois` et l'écriture idempotente empêchent un doublon.
+6. Dans Angular conseiller, choisir le mois et générer les relevés. Dans l'espace client, sélectionner le compte proposé automatiquement, ouvrir le détail du relevé puis télécharger le CSV. Relancer le job pour le même mois : la contrainte unique `compte + mois` garde un seul relevé ; les totaux sont recalculés si de nouvelles opérations ont été enregistrées avant cette relance.
 
 Toutes les routes Angular passent par la passerelle Eureka, préfixées par le nom du service (`/credit-service`, `/ebank-service`, `/analytics-service`). Les API de crédit, d'opérations, de relevés et de statistiques appliquent les rôles côté serveur. Les relevés vérifient aussi le propriétaire du compte.
 
