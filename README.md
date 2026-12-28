@@ -49,6 +49,12 @@ Le bot Telegram utilise `/lier CODE`, `/credit`, `/annuler`, `CONFIRMER` et `/st
 
 Ces identifiants sont destinés uniquement à la démonstration locale. Le sujet (`sub`) Keycloak identifie le propriétaire des demandes et relevés. Les données fictives ne sont créées que si la base des comptes est vide.
 
+## Activité pratique 5 : OAuth2, OIDC et Keycloak
+
+La configuration reproductible est dans `keycloak/ebank-realm.json`. Docker démarre Keycloak 26 (le cours utilise Keycloak 19) avec un administrateur local `admin` / `admin`, le realm `ebank`, les rôles `CLIENT`, `CONSEILLER`, `ADMIN`, les trois utilisateurs du tableau ci-dessus et deux clients OIDC. `ebank-angular` est public et utilise Authorization Code avec PKCE dans Angular. `ebank-postman` est confidentiel, avec compte de service et secret **de démonstration uniquement** `ebank-demo-secret` pour tester Client Credentials. Les jetons d'accès expirent après 300 secondes ; la session est configurée à 1800 secondes. Pour rejouer l'import après une modification du fichier, recréer uniquement le conteneur Keycloak : `docker compose up -d --force-recreate keycloak`.
+
+Importer `postman/E-Bank-AP5.postman_collection.json` dans Postman et exécuter les requêtes dans l'ordre : connexion par mot de passe, renouvellement avec le Refresh Token, authentification avec Client ID et Client Secret, puis tests des droits client et conseiller. Postman conserve les jetons dans les variables de la collection. Pour examiner les claims sans copier les jetons vers un site externe, exécuter `pwsh -File scripts/security-ap5.ps1` : le script lit localement `iss`, `sub`, `typ`, les rôles et les durées, puis vérifie les réponses API 401, 403 et 200. Ne jamais utiliser ces identifiants de démonstration en production.
+
 ## Scénario à vérifier
 
 1. Connecter `client1` dans Angular, déposer une demande et noter sa référence.

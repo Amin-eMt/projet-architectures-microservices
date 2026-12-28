@@ -1,0 +1,82 @@
+{
+  "info": {
+    "name": "E-Bank - Activite pratique 5 - Keycloak",
+    "description": "Flux OAuth2 et controle des droits. Identifiants et secret reserves a la demonstration locale.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "issuer", "value": "http://localhost:8088/realms/ebank" },
+    { "key": "gateway", "value": "http://localhost:18099" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "serviceToken", "value": "" },
+    { "key": "adviserToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1 - Password grant - client1",
+      "request": { "method": "POST", "url": "{{issuer}}/protocol/openid-connect/token", "header": [ { "key": "Content-Type", "value": "application/x-www-form-urlencoded" } ],
+        "body": { "mode": "urlencoded", "urlencoded": [
+          { "key": "grant_type", "value": "password" }, { "key": "client_id", "value": "ebank-angular" },
+          { "key": "username", "value": "client1" }, { "key": "password", "value": "client123" }
+        ] } },
+      "event": [ { "listen": "test", "script": { "exec": [
+        "pm.test('Access et refresh tokens recus', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().access_token).to.exist; pm.expect(pm.response.json().refresh_token).to.exist; });",
+        "pm.collectionVariables.set('accessToken', pm.response.json().access_token);",
+        "pm.collectionVariables.set('refreshToken', pm.response.json().refresh_token);"
+      ] } } ]
+    },
+    {
+      "name": "2 - Refresh token",
+      "request": { "method": "POST", "url": "{{issuer}}/protocol/openid-connect/token", "header": [ { "key": "Content-Type", "value": "application/x-www-form-urlencoded" } ],
+        "body": { "mode": "urlencoded", "urlencoded": [
+          { "key": "grant_type", "value": "refresh_token" }, { "key": "client_id", "value": "ebank-angular" },
+          { "key": "refresh_token", "value": "{{refreshToken}}" }
+        ] } },
+      "event": [ { "listen": "test", "script": { "exec": [
+        "pm.test('Renouvellement valide', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().access_token).to.exist; });",
+        "pm.collectionVariables.set('accessToken', pm.response.json().access_token);",
+        "pm.collectionVariables.set('refreshToken', pm.response.json().refresh_token);"
+      ] } } ]
+    },
+    {
+      "name": "3 - Client credentials - service account",
+      "request": { "method": "POST", "url": "{{issuer}}/protocol/openid-connect/token", "header": [ { "key": "Content-Type", "value": "application/x-www-form-urlencoded" } ],
+        "body": { "mode": "urlencoded", "urlencoded": [
+          { "key": "grant_type", "value": "client_credentials" }, { "key": "client_id", "value": "ebank-postman" },
+          { "key": "client_secret", "value": "ebank-demo-secret" }
+        ] } },
+      "event": [ { "listen": "test", "script": { "exec": [
+        "pm.test('Jeton de service recu', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().access_token).to.exist; });",
+        "pm.collectionVariables.set('serviceToken', pm.response.json().access_token);"
+      ] } } ]
+    },
+    {
+      "name": "4 - Password grant - conseiller",
+      "request": { "method": "POST", "url": "{{issuer}}/protocol/openid-connect/token", "header": [ { "key": "Content-Type", "value": "application/x-www-form-urlencoded" } ],
+        "body": { "mode": "urlencoded", "urlencoded": [
+          { "key": "grant_type", "value": "password" }, { "key": "client_id", "value": "ebank-angular" },
+          { "key": "username", "value": "conseiller" }, { "key": "password", "value": "conseiller123" }
+        ] } },
+      "event": [ { "listen": "test", "script": { "exec": [
+        "pm.test('Jeton conseiller recu', () => pm.response.to.have.status(200));",
+        "pm.collectionVariables.set('adviserToken', pm.response.json().access_token);"
+      ] } } ]
+    },
+    {
+      "name": "5 - Mes demandes - client autorise",
+      "request": { "method": "GET", "url": "{{gateway}}/credit-service/credits/mine", "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{accessToken}}", "type": "string" } ] } },
+      "event": [ { "listen": "test", "script": { "exec": [ "pm.test('Client autorise', () => pm.response.to.have.status(200));" ] } } ]
+    },
+    {
+      "name": "6 - Statistiques - client refuse",
+      "request": { "method": "GET", "url": "{{gateway}}/credit-service/credits/stats", "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{accessToken}}", "type": "string" } ] } },
+      "event": [ { "listen": "test", "script": { "exec": [ "pm.test('Client refuse', () => pm.response.to.have.status(403));" ] } } ]
+    },
+    {
+      "name": "7 - Statistiques - conseiller autorise",
+      "request": { "method": "GET", "url": "{{gateway}}/credit-service/credits/stats", "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adviserToken}}", "type": "string" } ] } },
+      "event": [ { "listen": "test", "script": { "exec": [ "pm.test('Conseiller autorise', () => pm.response.to.have.status(200));" ] } } ]
+    }
+  ]
+}
